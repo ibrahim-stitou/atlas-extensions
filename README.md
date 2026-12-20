@@ -7,6 +7,14 @@ vérifie chaque paquet.
 
 ## Ajouter une extension, ou une version
 
+0. Une seule fois par éditeur : créez votre clé de signature et déclarez sa partie publique.
+
+   ```sh
+   node scripts/sign.mjs keygen ~/cles/acme.secret.json   # gardez ce fichier secret, hors du dépôt
+   ```
+
+   puis ajoutez `publishers/acme.json` : `{ "publisher": "acme", "publicKey": "RW…" }`. Atlas retient
+   cette clé à la première installation et refuse ensuite tout paquet signé par une autre.
 1. Publiez le paquet `.atlasx` à une adresse HTTPS stable (par exemple une release GitHub de votre
    dépôt). Une version publiée ne change plus : pour corriger, publiez une nouvelle version.
 2. Ajoutez ou complétez `extensions/<éditeur>.<nom>.json` :
@@ -23,7 +31,8 @@ vérifie chaque paquet.
          "version": "0.4.0",
          "url": "https://github.com/acme/hello/releases/download/v0.4.0/acme.hello-0.4.0.atlasx",
          "sha256": "…",
-         "engine": ">=0.5.0"
+         "engine": ">=0.5.0",
+         "signature": "untrusted comment: …"
        }
      ]
    }
@@ -31,7 +40,9 @@ vérifie chaque paquet.
 
    `sha256` est la somme du paquet (`sha256sum paquet.atlasx`, ou
    `Get-FileHash paquet.atlasx` sous Windows, en minuscules) ; `engine` reprend `engines.atlas`
-   du manifeste.
+   du manifeste. `signature` est la sortie de
+   `node scripts/sign.mjs sign ~/cles/acme.secret.json paquet.atlasx` (signature minisign, que l'outil
+   `minisign -S -H` produit aussi).
 3. Lancez `node scripts/check.mjs --write` (Node 20 ou plus récent, sans dépendance), puis ouvrez la
    pull request avec la fiche et `index.json`.
 
@@ -41,9 +52,22 @@ vérifie chaque paquet.
   du code source en HTTPS, versions `x.y.z` sans doublon ;
 - chaque paquet : téléchargé en HTTPS, sa somme SHA-256 égale à la fiche, son manifeste
   `atlas-extension.json` avec le même identifiant, la même version et le même `engines.atlas` ;
+- la signature de chaque paquet, avec la clé publique de l'éditeur ;
+- `blocklist.json` : identifiants valides et raison renseignée ;
 - `index.json` : à jour avec les fiches.
 
-À l'installation, Atlas relit l'index, télécharge le paquet et refuse toute somme différente, ou un
+## Retirer une extension
+
+`blocklist.json` liste les extensions (ou seulement certaines versions) retirées, avec la raison :
+
+```json
+[{ "id": "acme.hello", "versions": ["0.3.0"], "reason": "envoie les fichiers du projet à un tiers" }]
+```
+
+Atlas ne les propose plus, refuse de les installer, et désactive celles déjà installées en prévenant
+l'utilisateur.
+
+À l'installation, Atlas relit l'index, télécharge le paquet et refuse toute somme ou signature fausse, ou un
 manifeste qui n'annonce pas l'identifiant et la version attendus. Les droits demandés par
 l'extension sont montrés avant son activation, comme pour un paquet installé à la main.
 

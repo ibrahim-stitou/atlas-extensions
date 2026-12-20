@@ -1,5 +1,9 @@
 {
   "schema": 1,
+  "publishers": {
+    "acme": "RWQf3Mxi+r105hOhSsEc91D2VjYyjDjHlzYKHi3hkvjlIymPUGJJ5LSD"
+  },
+  "blocklist": [],
   "extensions": [
     {
       "id": "acme.hello",
@@ -14,7 +18,8 @@
           "version": "0.4.0",
           "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.hello-0.4.0.atlasx",
           "sha256": "8246205a7f204899f42d15a5655c43343e9795ac9ef2f1fe8544819227b219b8",
-          "engine": ">=0.5.0"
+          "engine": ">=0.5.0",
+          "signature": "untrusted comment: signature from atlas-extensions\nRUQf3Mxi+r105ouMSZyiBhcDj8XAGqkFuvdjPFgq4F9QLSCqpRdKE2CfN1Pvhz5z14hJTKKDfLzANU87HqrKW9JwIjEWAVgRxAA=\ntrusted comment: file:acme.hello-0.4.0.atlasx\nZo48qd9ruL9h09M/ghULH4Ex6jlK3B/plVPamvwr4eb/B5mN+CfG/dsvuX1haSgKAlACVUwBnK+5ieuuL6vABQ==\n"
         }
       ]
     },
@@ -31,7 +36,8 @@
           "version": "0.1.0",
           "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.revue-0.1.0.atlasx",
           "sha256": "de32efd4dcfedd0078ef53dd785650a4339de349b6a8bc7ec268a487717d9407",
-          "engine": ">=0.5.0"
+          "engine": ">=0.5.0",
+          "signature": "untrusted comment: signature from atlas-extensions\nRUQf3Mxi+r105mSv+0biz5IfLmxuLcCPRpNQLJiPL+nYd1VJmJQ2B75jecBpwWpAxVgXk/ALRifnwJodgUfT2P53XfAUf5g3XwI=\ntrusted comment: file:acme.revue-0.1.0.atlasx\nG/D+uhyYA6nCMG22TPFbGj6QC6MwNQkB4AT/9LQqIv4yUfp4P0Zo1bZBWhXyhtpcWvSgNkr32G7S6AwMR/aWCQ==\n"
         }
       ]
     }

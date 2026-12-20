@@ -3,12 +3,15 @@
 //   node scripts/check.mjs          vérifie, et échoue si index.json n'est pas à jour
 //   node scripts/check.mjs --write  vérifie et réécrit index.json
 // Chaque paquet est téléchargé (ou lu dans packages/ s'il y est rangé), sa somme SHA-256
-// comparée à la fiche, et son manifeste (identifiant, version, engines.atlas) à la version.
+// comparée à la fiche, sa signature vérifiée avec la clé de l'éditeur (publishers/<éditeur>.json),
+// et son manifeste (identifiant, version, engines.atlas) comparé à la version.
+// blocklist.json : extensions (ou versions) retirées, qu'Atlas refuse et désactive.
 // Aucune dépendance : Node 20 ou plus récent.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
+import { verifyData } from "./minisign.mjs";
 
 const RAW = "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/";
 const MAX_SIZE = 256 * 1024 * 1024;
@@ -61,6 +64,40 @@ async function fetchPackage(url) {
 }
 
 const str = (v) => (typeof v === "string" ? v : "");
+const readJson = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    fail(path, `JSON invalide : ${err.message}`);
+    return undefined;
+  }
+};
+
+// Clés des éditeurs.
+const publishers = {};
+for (const file of existsSync("publishers") ? readdirSync("publishers").filter((f) => f.endsWith(".json")).sort() : []) {
+  const path = join("publishers", file);
+  const p = readJson(path);
+  if (!p) continue;
+  const name = str(p.publisher);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || `${name}.json` !== file) fail(path, "publisher : nom de l'éditeur en minuscules, égal au nom du fichier");
+  const raw = Buffer.from(str(p.publicKey), "base64");
+  if (raw.length !== 42 || raw.toString("latin1", 0, 2) !== "Ed") fail(path, "publicKey : clé publique minisign (ligne « RW… ») attendue");
+  else publishers[name] = p.publicKey;
+}
+
+// Liste de blocage.
+const blocklist = [];
+if (existsSync("blocklist.json")) {
+  const list = readJson("blocklist.json");
+  if (!Array.isArray(list)) fail("blocklist.json", "tableau attendu");
+  for (const b of Array.isArray(list) ? list : []) {
+    if (!ID.test(str(b?.id))) fail("blocklist.json", `id invalide : ${JSON.stringify(b?.id)}`);
+    else if (!str(b.reason)) fail("blocklist.json", `${b.id} : raison (reason) obligatoire`);
+    else if (b.versions !== undefined && (!Array.isArray(b.versions) || !b.versions.every((v) => VERSION.test(str(v))))) fail("blocklist.json", `${b.id} : versions x.y.z attendues`);
+    else blocklist.push({ id: b.id, ...(b.versions ? { versions: b.versions } : {}), reason: b.reason });
+  }
+}
 const files = readdirSync("extensions").filter((f) => f.endsWith(".json")).sort();
 const extensions = [];
 for (const file of files) {
@@ -74,6 +111,8 @@ for (const file of files) {
   }
   const id = str(e.id);
   if (!ID.test(id)) fail(path, "id : « éditeur.nom » en minuscules attendu");
+  const publicKey = publishers[id.split(".")[0]];
+  if (!publicKey) fail(path, `clé de l'éditeur absente : ajoutez publishers/${id.split(".")[0]}.json`);
   if (`${id}.json` !== file) fail(path, `le fichier doit s'appeler ${id}.json`);
   if (!str(e.displayName) || str(e.displayName).length > 80) fail(path, "displayName : 1 à 80 caractères");
   if (!str(e.description) || str(e.description).length > 300) fail(path, "description : 1 à 300 caractères");
@@ -97,6 +136,8 @@ for (const file of files) {
       const buf = await fetchPackage(v.url);
       const sum = createHash("sha256").update(buf).digest("hex");
       if (sum !== v.sha256) fail(where, `somme SHA-256 différente : le paquet donne ${sum}`);
+      if (!str(v.signature)) fail(where, "signature : signature minisign du paquet attendue (scripts/sign.mjs)");
+      else if (publicKey && !verifyData(buf, v.signature, publicKey)) fail(where, "signature invalide pour la clé de l'éditeur");
       const raw = zipEntry(buf, "atlas-extension.json");
       if (!raw) throw new Error("atlas-extension.json absent du paquet");
       const m = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
@@ -114,11 +155,11 @@ for (const file of files) {
     description: e.description,
     ...(e.categories ? { categories: e.categories } : {}),
     repository: e.repository,
-    versions: e.versions.map((v) => ({ version: v.version, url: v.url, sha256: v.sha256, engine: v.engine })),
+    versions: e.versions.map((v) => ({ version: v.version, url: v.url, sha256: v.sha256, engine: v.engine, signature: v.signature })),
   });
 }
 
-const index = JSON.stringify({ schema: 1, extensions }, null, 2) + "\n";
+const index = JSON.stringify({ schema: 1, publishers, blocklist, extensions }, null, 2) + "\n";
 if (errors.length) {
   console.error(errors.map((e) => `✗ ${e}`).join("\n"));
   process.exit(1);
