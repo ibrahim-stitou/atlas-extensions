@@ -8,7 +8,7 @@
 // blocklist.json : extensions (ou versions) retirées, qu'Atlas refuse et désactive.
 // Aucune dépendance : Node 20 ou plus récent.
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { verifyData } from "./minisign.mjs";
@@ -100,6 +100,13 @@ if (existsSync("blocklist.json")) {
 }
 const files = readdirSync("extensions").filter((f) => f.endsWith(".json")).sort();
 const extensions = [];
+/** Fiches détaillées (details/<id>.json), tirées du paquet de la version la plus récente. */
+const details = {};
+const newest = (a, b) => {
+  const p = (v) => v.split(/[.+-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0);
+  const [x, y] = [p(a), p(b)];
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+};
 for (const file of files) {
   const path = join("extensions", file);
   let e;
@@ -119,6 +126,8 @@ for (const file of files) {
   if (!/^https:\/\//.test(str(e.repository))) fail(path, "repository : URL HTTPS du code source attendue");
   if (e.categories !== undefined && (!Array.isArray(e.categories) || e.categories.length > 5 || e.categories.some((c) => typeof c !== "string")))
     fail(path, "categories : 5 textes au plus");
+  if (e.screenshots !== undefined && (!Array.isArray(e.screenshots) || e.screenshots.length > 5 || !e.screenshots.every((u) => /^https:\/\/\S+\.(png|jpe?g|webp|gif)$/i.test(str(u)))))
+    fail(path, "screenshots : 5 adresses HTTPS d'images (.png, .jpg, .webp, .gif) au plus");
   if (!Array.isArray(e.versions) || !e.versions.length) {
     fail(path, "versions : au moins une version");
     continue;
@@ -145,6 +154,20 @@ for (const file of files) {
       if (got !== id) fail(where, `le manifeste annonce ${got}`);
       if (str(m.version) !== v.version) fail(where, `le manifeste annonce la version ${str(m.version)}`);
       if (str(m.engines?.atlas) !== v.engine) fail(where, `engine : le manifeste demande ${str(m.engines?.atlas)}`);
+      // Fiche détaillée : celle de la version la plus récente.
+      if (!details[id] || newest(v.version, details[id].version) > 0) {
+        const readme = zipEntry(buf, "README.md");
+        details[id] = {
+          id,
+          version: v.version,
+          readme: readme ? readme.toString("utf8").slice(0, 50000) : "",
+          permissions: Array.isArray(m.permissions) ? m.permissions.filter((p) => typeof p === "string") : [],
+          contributes: Object.keys(m.contributes ?? {}).sort(),
+          main: typeof m.main === "string",
+          license: str(m.license),
+          screenshots: Array.isArray(e.screenshots) ? e.screenshots : [],
+        };
+      }
     } catch (err) {
       fail(where, err.message);
     }
@@ -164,11 +187,19 @@ if (errors.length) {
   console.error(errors.map((e) => `✗ ${e}`).join("\n"));
   process.exit(1);
 }
+const detailFiles = Object.fromEntries(Object.values(details).map((d) => [`${d.id}.json`, JSON.stringify(d, null, 2) + "\n"]));
+const staleDetails = () => {
+  const present = existsSync("details") ? readdirSync("details").filter((f) => f.endsWith(".json")) : [];
+  return present.length !== Object.keys(detailFiles).length || Object.entries(detailFiles).some(([f, text]) => !existsSync(join("details", f)) || readFileSync(join("details", f), "utf8") !== text);
+};
 if (process.argv.includes("--write")) {
   writeFileSync("index.json", index);
+  rmSync("details", { recursive: true, force: true });
+  mkdirSync("details");
+  for (const [f, text] of Object.entries(detailFiles)) writeFileSync(join("details", f), text);
   console.log(`index.json : ${extensions.length} extension(s)`);
-} else if (!existsSync("index.json") || readFileSync("index.json", "utf8") !== index) {
-  console.error("✗ index.json n'est pas à jour : lancez « node scripts/check.mjs --write »");
+} else if (!existsSync("index.json") || readFileSync("index.json", "utf8") !== index || staleDetails()) {
+  console.error("✗ index.json ou details/ n'est pas à jour : lancez « node scripts/check.mjs --write »");
   process.exit(1);
 } else {
   console.log(`✓ ${extensions.length} extension(s) vérifiée(s)`);

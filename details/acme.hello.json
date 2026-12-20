@@ -1,0 +1,25 @@
+{
+  "id": "acme.hello",
+  "version": "0.4.0",
+  "readme": "# Bonjour : extension Atlas avec code, en Rust\n\nComposant WebAssembly qui implémente l'API [`atlas:api`](../../../crates/atlas-ext-host/wit/atlas.wit).\n- `hello.greet` affiche un message ;\n- `hello.upper` met la sélection en majuscules (droits `workspace:read` et `workspace:write`) ;\n- `hello.git` lance `git --version` à la racine du projet (droit `process:git`) ;\n- `hello.zen` lit `https://api.github.com/zen` (droit `net:api.github.com`) ;\n- `hello.secret` incrémente un compteur gardé dans le coffre du système (droit `secrets`) ;\n- l'analyse signale les `TODO` des fichiers Markdown et texte (`contributes.diagnostics`) ; le mot\n  cherché se change avec le paramètre `hello.marker` ;\n- `hello.loop` et `hello.memory` montrent que l'hôte interrompt une extension qui boucle (5 s) ou qui\n  dépasse sa mémoire (64 Mo), sans geler Atlas.\n\nElle utilise aussi toute l'API 0.1.1 (monde `extension-full`) :\n- `hello.ask` pose des questions : liste de choix, saisie, confirmation, puis texte dans la barre d'état ;\n- `hello.decorate` surligne les marqueurs du fichier affiché (décorations) ;\n- `hello.find` compte les fichiers Markdown du projet (`workspace.find-files`) ;\n- `hello.terminal` lance `git status` dans un terminal d'Atlas (droit `terminal`) ;\n- `hello.task` propose les tâches du projet (scripts npm, cargo, `tasks.json`…) et lance la tâche choisie ;\n- `hello.panel` ouvre un panneau HTML qui échange des messages avec l'extension ;\n- fonctions de langage pour Markdown et texte (`contributes.languageFeatures`) : complétion des\n  marqueurs, survol, action « Retirer », mise en forme (espaces de fin de ligne) ;\n- mention `@marqueurs` du panneau Claude (`contributes.contextProviders`) : joint au message les lignes\n  qui portent le marqueur ; `@marqueurs:docs` ne garde que les fichiers dont le chemin contient « docs » ;\n- vérification « Marqueurs laissés » (`contributes.agentChecks`) : sur le lot « Modifié par Claude » du\n  panneau, signale chaque ligne qui porte le marqueur dans les fichiers que Claude a modifiés ;\n- vue « Marqueurs » (`contributes.views`) : fichiers qui portent le marqueur, puis leurs lignes ; un clic\n  ouvre la ligne (`hello.openMarker`).\n\n```sh\nrustup target add wasm32-wasip2\ncargo build --release --target wasm32-wasip2\ncp target/wasm32-wasip2/release/hello.wasm .\nzip hello.atlasx atlas-extension.json hello.wasm\n```\n\nInstaller ensuite `hello.atlasx` depuis la vue Extensions (« Installer depuis un fichier »), puis lancer\n« Bonjour : saluer » dans la palette (`Ctrl+Maj+P`).\n",
+  "permissions": [
+    "workspace:read",
+    "workspace:write",
+    "process:git",
+    "net:api.github.com",
+    "secrets",
+    "terminal"
+  ],
+  "contributes": [
+    "agentChecks",
+    "commands",
+    "configuration",
+    "contextProviders",
+    "diagnostics",
+    "languageFeatures",
+    "views"
+  ],
+  "main": true,
+  "license": "",
+  "screenshots": []
+}

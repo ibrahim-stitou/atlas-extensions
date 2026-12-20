@@ -26,6 +26,7 @@ vérifie chaque paquet.
      "description": "Ce que fait l'extension, en une ou deux phrases.",
      "categories": ["Exemples"],
      "repository": "https://github.com/acme/hello",
+     "screenshots": ["https://raw.githubusercontent.com/acme/hello/main/docs/capture.png"],
      "versions": [
        {
          "version": "0.4.0",
@@ -43,6 +44,8 @@ vérifie chaque paquet.
    du manifeste. `signature` est la sortie de
    `node scripts/sign.mjs sign ~/cles/acme.secret.json paquet.atlasx` (signature minisign, que l'outil
    `minisign -S -H` produit aussi).
+   `screenshots` (facultatif) : 5 images HTTPS au plus (PNG, JPEG, WebP ou GIF, 3 Mo au plus),
+   montrées dans la fiche de l'extension.
 3. Lancez `node scripts/check.mjs --write` (Node 20 ou plus récent, sans dépendance), puis ouvrez la
    pull request avec la fiche et `index.json`.
 
@@ -54,7 +57,9 @@ vérifie chaque paquet.
   `atlas-extension.json` avec le même identifiant, la même version et le même `engines.atlas` ;
 - la signature de chaque paquet, avec la clé publique de l'éditeur ;
 - `blocklist.json` : identifiants valides et raison renseignée ;
-- `index.json` : à jour avec les fiches.
+- `index.json` et `details/` : à jour avec les fiches. `details/<id>.json` (README, droits
+  demandés et contributions de la version la plus récente, captures) alimente la fiche affichée par
+  Atlas.
 
 ## Retirer une extension
 

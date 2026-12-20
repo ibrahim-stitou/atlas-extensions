@@ -1,0 +1,13 @@
+{
+  "id": "acme.revue",
+  "version": "0.1.0",
+  "readme": "# Revue : exemple d'extension qui apporte un plugin Claude Code et des actions Claude\n\nExtension sans code exécuté par Atlas : le dossier [`claude/`](claude) est un plugin\n[Claude Code](https://code.claude.com/docs/en/plugins), déclaré par `contributes.claude.plugin`. Une\nfois l'extension installée et son droit `claude` accordé, chaque nouvelle conversation du panneau\nClaude le charge (`--plugin-dir`) ; désactiver l'extension, dans le projet ou partout, l'en retire à la\nconversation suivante.\n\nLe plugin ajoute :\n- la commande `/revue:marqueurs [dossier]` : liste les TODO, FIXME et NOTE du projet ;\n- l'agent `relecteur-marqueurs` : relit les changements en cours et signale les marqueurs vagues ;\n- la compétence `conventions-marqueurs` : les conventions des marqueurs, que Claude suit quand il en écrit.\n\nL'extension ajoute aussi deux actions Claude au-dessus du code (`contributes.claudeActions`) :\n- « Revue » sur toutes les fonctions, méthodes et classes ;\n- « Écrire les tests » remplacée, en TypeScript et JavaScript, dans les projets qui ont un\n  `vitest.config.*` à la racine, par une demande de tests Vitest.\n\nLeur message est préparé dans le champ de saisie du panneau Claude : on le relit avant de l'envoyer.\n\nUn plugin peut aussi apporter des serveurs MCP (`.mcp.json`) et des hooks (`hooks/hooks.json`) : ils\ns'exécutent sur la machine, hors du bac à sable des extensions, et Atlas le dit avant d'accorder le\ndroit. Le bouton ✦ de l'extension, dans la vue Extensions, montre le contenu du plugin.\n\n```sh\nclaude plugin validate claude\nzip -r revue.atlasx atlas-extension.json claude\n```\n",
+  "permissions": [],
+  "contributes": [
+    "claude",
+    "claudeActions"
+  ],
+  "main": false,
+  "license": "",
+  "screenshots": []
+}
