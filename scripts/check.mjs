@@ -12,7 +12,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { join } from "node:path";
 import { verifyData } from "./minisign.mjs";
 import { zipEntry } from "./zip.mjs";
-import { analyse, vulnerabilities } from "./analyse.mjs";
+import { analyse, claudeInventory, vulnerabilities } from "./analyse.mjs";
 
 const RAW = "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/";
 const MAX_SIZE = 256 * 1024 * 1024;
@@ -144,6 +144,7 @@ for (const file of files) {
           license: str(m.license),
           screenshots: Array.isArray(e.screenshots) ? e.screenshots : [],
           warnings: report.warnings,
+          claude: claudeInventory(buf, m),
         };
       }
     } catch (err) {
@@ -156,6 +157,7 @@ for (const file of files) {
     description: e.description,
     ...(e.categories ? { categories: e.categories } : {}),
     repository: e.repository,
+    ...(details[id]?.claude ? { claude: details[id].claude } : {}),
     versions: e.versions.map((v) => ({ version: v.version, url: v.url, sha256: v.sha256, engine: v.engine, signature: v.signature })),
   });
 }

@@ -114,3 +114,29 @@ export async function vulnerabilities(deps) {
   }
   return errors;
 }
+
+/** Ce que le plugin Claude Code du paquet apporte : serveurs MCP, compétences, commandes, agents ; null sans plugin. */
+export function claudeInventory(buf, manifest) {
+  const dir = typeof manifest.contributes?.claude?.plugin === "string" ? clean(manifest.contributes.claude.plugin).replace(/\/+$/, "") : "";
+  if (!dir) return null;
+  const inv = { mcpServers: new Set(), skills: new Set(), commands: new Set(), agents: new Set() };
+  const servers = (text) => {
+    try {
+      const s = JSON.parse(text).mcpServers;
+      if (s && typeof s === "object" && !Array.isArray(s)) for (const k of Object.keys(s)) inv.mcpServers.add(k);
+    } catch {
+      /* fichier illisible : ignoré */
+    }
+  };
+  for (const e of zipList(buf)) {
+    if (!e.name.startsWith(dir + "/")) continue;
+    const rel = e.name.slice(dir.length + 1);
+    let m;
+    if (rel === ".mcp.json" || rel === ".claude-plugin/plugin.json") servers(zipRead(buf, e).toString("utf8"));
+    else if ((m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/i))) inv.skills.add(m[1]);
+    else if ((m = rel.match(/^commands\/(.+)\.md$/i))) inv.commands.add(m[1].replace(/\//g, ":"));
+    else if ((m = rel.match(/^agents\/([^/]+)\.md$/i))) inv.agents.add(m[1]);
+  }
+  const out = Object.fromEntries(Object.entries(inv).map(([k, v]) => [k, [...v].sort().slice(0, 50)]));
+  return Object.values(out).some((v) => v.length) ? out : null;
+}

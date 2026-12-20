@@ -10,5 +10,17 @@
   "main": false,
   "license": "",
   "screenshots": [],
-  "warnings": []
+  "warnings": [],
+  "claude": {
+    "mcpServers": [],
+    "skills": [
+      "conventions-marqueurs"
+    ],
+    "commands": [
+      "marqueurs"
+    ],
+    "agents": [
+      "relecteur"
+    ]
+  }
 }

@@ -31,6 +31,18 @@
         "Claude"
       ],
       "repository": "https://github.com/ibrahim-stitou/atlas/tree/main/examples/extensions/revue",
+      "claude": {
+        "mcpServers": [],
+        "skills": [
+          "conventions-marqueurs"
+        ],
+        "commands": [
+          "marqueurs"
+        ],
+        "agents": [
+          "relecteur"
+        ]
+      },
       "versions": [
         {
           "version": "0.1.0",

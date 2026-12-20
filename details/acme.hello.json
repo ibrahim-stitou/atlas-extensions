@@ -24,5 +24,6 @@
   "screenshots": [],
   "warnings": [
     "demande le terminal : peut y lancer n'importe quelle commande"
-  ]
+  ],
+  "claude": null
 }

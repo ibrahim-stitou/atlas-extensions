@@ -49,6 +49,27 @@ vérifie chaque paquet.
 3. Lancez `node scripts/check.mjs --write` (Node 20 ou plus récent, sans dépendance), puis ouvrez la
    pull request avec la fiche et `index.json`.
 
+## Partager un serveur MCP, une compétence ou une commande Claude Code
+
+Une extension sans code WebAssembly peut ne porter qu'un plugin Claude Code : Atlas l'affiche
+dans la section « Pour Claude Code » de la vue Extensions, avec ce qu'elle apporte (relevé par la CI
+dans le paquet et écrit dans `index.json`).
+
+```
+atlas-extension.json      { "publisher": "acme", "name": "docs-mcp", "version": "1.0.0",
+                            "engines": { "atlas": ">=0.5.0" },
+                            "contributes": { "claude": { "plugin": "claude" } } }
+README.md
+claude/.claude-plugin/plugin.json
+claude/.mcp.json          serveurs MCP (fixez leur version : « npx -y paquet@1.2.3 »)
+claude/skills/<nom>/SKILL.md
+claude/commands/<nom>.md
+claude/agents/<nom>.md
+```
+
+Le reste du parcours est le même : signature, fiche, pull request. À l'installation, Atlas demande
+l'accord de l'utilisateur pour ajouter le plugin à Claude Code.
+
 ## Ce que la CI vérifie
 
 - la fiche : identifiant `éditeur.nom` en minuscules égal au nom du fichier, nom, description, dépôt
