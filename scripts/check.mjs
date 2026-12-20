@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// Vérifie les fiches `extensions/*.json` et produit `index.json`, lu par Atlas.
+//   node scripts/check.mjs          vérifie, et échoue si index.json n'est pas à jour
+//   node scripts/check.mjs --write  vérifie et réécrit index.json
+// Chaque paquet est téléchargé (ou lu dans packages/ s'il y est rangé), sa somme SHA-256
+// comparée à la fiche, et son manifeste (identifiant, version, engines.atlas) à la version.
+// Aucune dépendance : Node 20 ou plus récent.
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
+
+const RAW = "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/";
+const MAX_SIZE = 256 * 1024 * 1024;
+const ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
+const VERSION = /^\d+\.\d+\.\d+([-+][\w.-]+)?$/;
+const errors = [];
+const fail = (file, msg) => errors.push(`${file} : ${msg}`);
+
+/** Contenu d'une entrée d'une archive zip (méthodes « stocké » et « deflate »). */
+export function zipEntry(buf, name) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("archive zip illisible");
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("répertoire central illisible");
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extra = buf.readUInt16LE(p + 30);
+    const comment = buf.readUInt16LE(p + 32);
+    const offset = buf.readUInt32LE(p + 42);
+    const entry = buf.toString("utf8", p + 46, p + 46 + nameLen);
+    if (entry === name) {
+      const start = offset + 30 + buf.readUInt16LE(offset + 26) + buf.readUInt16LE(offset + 28);
+      const data = buf.subarray(start, start + size);
+      if (method === 0) return data;
+      if (method === 8) return inflateRawSync(data);
+      throw new Error(`méthode de compression ${method} non prise en charge`);
+    }
+    p += 46 + nameLen + extra + comment;
+  }
+  return null;
+}
+
+async function fetchPackage(url) {
+  if (url.startsWith(RAW)) {
+    const local = url.slice(RAW.length);
+    if (existsSync(local)) return readFileSync(local);
+  }
+  const res = await fetch(url, { redirect: "follow" });
+  if (!res.ok) throw new Error(`téléchargement impossible (${res.status})`);
+  if (!res.url.startsWith("https://")) throw new Error("redirection hors HTTPS");
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_SIZE) throw new Error("paquet trop volumineux");
+  return buf;
+}
+
+const str = (v) => (typeof v === "string" ? v : "");
+const files = readdirSync("extensions").filter((f) => f.endsWith(".json")).sort();
+const extensions = [];
+for (const file of files) {
+  const path = join("extensions", file);
+  let e;
+  try {
+    e = JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    fail(path, `JSON invalide : ${err.message}`);
+    continue;
+  }
+  const id = str(e.id);
+  if (!ID.test(id)) fail(path, "id : « éditeur.nom » en minuscules attendu");
+  if (`${id}.json` !== file) fail(path, `le fichier doit s'appeler ${id}.json`);
+  if (!str(e.displayName) || str(e.displayName).length > 80) fail(path, "displayName : 1 à 80 caractères");
+  if (!str(e.description) || str(e.description).length > 300) fail(path, "description : 1 à 300 caractères");
+  if (!/^https:\/\//.test(str(e.repository))) fail(path, "repository : URL HTTPS du code source attendue");
+  if (e.categories !== undefined && (!Array.isArray(e.categories) || e.categories.length > 5 || e.categories.some((c) => typeof c !== "string")))
+    fail(path, "categories : 5 textes au plus");
+  if (!Array.isArray(e.versions) || !e.versions.length) {
+    fail(path, "versions : au moins une version");
+    continue;
+  }
+  const seen = new Set();
+  for (const v of e.versions) {
+    const where = `${path} ${str(v?.version) || "?"}`;
+    if (!VERSION.test(str(v?.version))) fail(where, "version : x.y.z attendu");
+    if (seen.has(v.version)) fail(where, "version en double");
+    seen.add(v.version);
+    if (!/^https:\/\/\S+$/.test(str(v?.url))) fail(where, "url : HTTPS attendu");
+    if (!/^[0-9a-f]{64}$/.test(str(v?.sha256))) fail(where, "sha256 : 64 caractères hexadécimaux en minuscules");
+    if (!str(v?.engine)) fail(where, "engine : versions d'Atlas visées (engines.atlas du manifeste)");
+    try {
+      const buf = await fetchPackage(v.url);
+      const sum = createHash("sha256").update(buf).digest("hex");
+      if (sum !== v.sha256) fail(where, `somme SHA-256 différente : le paquet donne ${sum}`);
+      const raw = zipEntry(buf, "atlas-extension.json");
+      if (!raw) throw new Error("atlas-extension.json absent du paquet");
+      const m = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
+      const got = `${str(m.publisher)}.${str(m.name)}`.toLowerCase();
+      if (got !== id) fail(where, `le manifeste annonce ${got}`);
+      if (str(m.version) !== v.version) fail(where, `le manifeste annonce la version ${str(m.version)}`);
+      if (str(m.engines?.atlas) !== v.engine) fail(where, `engine : le manifeste demande ${str(m.engines?.atlas)}`);
+    } catch (err) {
+      fail(where, err.message);
+    }
+  }
+  extensions.push({
+    id,
+    displayName: e.displayName,
+    description: e.description,
+    ...(e.categories ? { categories: e.categories } : {}),
+    repository: e.repository,
+    versions: e.versions.map((v) => ({ version: v.version, url: v.url, sha256: v.sha256, engine: v.engine })),
+  });
+}
+
+const index = JSON.stringify({ schema: 1, extensions }, null, 2) + "\n";
+if (errors.length) {
+  console.error(errors.map((e) => `✗ ${e}`).join("\n"));
+  process.exit(1);
+}
+if (process.argv.includes("--write")) {
+  writeFileSync("index.json", index);
+  console.log(`index.json : ${extensions.length} extension(s)`);
+} else if (!existsSync("index.json") || readFileSync("index.json", "utf8") !== index) {
+  console.error("✗ index.json n'est pas à jour : lancez « node scripts/check.mjs --write »");
+  process.exit(1);
+} else {
+  console.log(`✓ ${extensions.length} extension(s) vérifiée(s)`);
+}

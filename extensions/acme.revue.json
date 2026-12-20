@@ -1,0 +1,17 @@
+{
+  "id": "acme.revue",
+  "displayName": "Revue (exemple de plugin Claude Code)",
+  "description": "Ajoute à Claude Code une commande, un agent de relecture et une compétence, et deux actions Claude au-dessus du code, sans code exécuté par Atlas.",
+  "categories": [
+    "Claude"
+  ],
+  "repository": "https://github.com/ibrahim-stitou/atlas/tree/main/examples/extensions/revue",
+  "versions": [
+    {
+      "version": "0.1.0",
+      "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.revue-0.1.0.atlasx",
+      "sha256": "de32efd4dcfedd0078ef53dd785650a4339de349b6a8bc7ec268a487717d9407",
+      "engine": ">=0.5.0"
+    }
+  ]
+}

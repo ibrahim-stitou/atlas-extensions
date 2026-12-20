@@ -1,0 +1,17 @@
+{
+  "id": "acme.hello",
+  "displayName": "Bonjour (exemple WebAssembly)",
+  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, limites de l'hôte, et toute l'API 0.1.1 (questions, décorations, terminal, fonctions de langage, vue en arbre, panneau) une mention @marqueurs et une vérification du lot de Claude.",
+  "categories": [
+    "Exemples"
+  ],
+  "repository": "https://github.com/ibrahim-stitou/atlas/tree/main/examples/extensions/hello",
+  "versions": [
+    {
+      "version": "0.4.0",
+      "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.hello-0.4.0.atlasx",
+      "sha256": "8246205a7f204899f42d15a5655c43343e9795ac9ef2f1fe8544819227b219b8",
+      "engine": ">=0.5.0"
+    }
+  ]
+}
