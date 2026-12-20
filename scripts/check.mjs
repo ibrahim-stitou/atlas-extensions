@@ -10,8 +10,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { inflateRawSync } from "node:zlib";
 import { verifyData } from "./minisign.mjs";
+import { zipEntry } from "./zip.mjs";
+import { analyse, vulnerabilities } from "./analyse.mjs";
 
 const RAW = "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/";
 const MAX_SIZE = 256 * 1024 * 1024;
@@ -19,36 +20,6 @@ const ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^\d+\.\d+\.\d+([-+][\w.-]+)?$/;
 const errors = [];
 const fail = (file, msg) => errors.push(`${file} : ${msg}`);
-
-/** Contenu d'une entrée d'une archive zip (méthodes « stocké » et « deflate »). */
-export function zipEntry(buf, name) {
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd < 0) throw new Error("archive zip illisible");
-  const count = buf.readUInt16LE(eocd + 10);
-  let p = buf.readUInt32LE(eocd + 16);
-  for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("répertoire central illisible");
-    const method = buf.readUInt16LE(p + 10);
-    const size = buf.readUInt32LE(p + 20);
-    const nameLen = buf.readUInt16LE(p + 28);
-    const extra = buf.readUInt16LE(p + 30);
-    const comment = buf.readUInt16LE(p + 32);
-    const offset = buf.readUInt32LE(p + 42);
-    const entry = buf.toString("utf8", p + 46, p + 46 + nameLen);
-    if (entry === name) {
-      const start = offset + 30 + buf.readUInt16LE(offset + 26) + buf.readUInt16LE(offset + 28);
-      const data = buf.subarray(start, start + size);
-      if (method === 0) return data;
-      if (method === 8) return inflateRawSync(data);
-      throw new Error(`méthode de compression ${method} non prise en charge`);
-    }
-    p += 46 + nameLen + extra + comment;
-  }
-  return null;
-}
 
 async function fetchPackage(url) {
   if (url.startsWith(RAW)) {
@@ -98,6 +69,8 @@ if (existsSync("blocklist.json")) {
     else blocklist.push({ id: b.id, ...(b.versions ? { versions: b.versions } : {}), reason: b.reason });
   }
 }
+const withdrawn = (id, version) => blocklist.some((b) => b.id === id && (!b.versions || b.versions.includes(version)));
+const dependencies = [];
 const files = readdirSync("extensions").filter((f) => f.endsWith(".json")).sort();
 const extensions = [];
 /** Fiches détaillées (details/<id>.json), tirées du paquet de la version la plus récente. */
@@ -154,6 +127,10 @@ for (const file of files) {
       if (got !== id) fail(where, `le manifeste annonce ${got}`);
       if (str(m.version) !== v.version) fail(where, `le manifeste annonce la version ${str(m.version)}`);
       if (str(m.engines?.atlas) !== v.engine) fail(where, `engine : le manifeste demande ${str(m.engines?.atlas)}`);
+      // Analyse : binaires inattendus (bloquants), droits étendus (signalés), dépendances.
+      const report = analyse(buf, m);
+      for (const msg of report.errors) fail(where, msg);
+      if (!withdrawn(id, v.version)) dependencies.push(...report.deps.map((d) => ({ ...d, where })));
       // Fiche détaillée : celle de la version la plus récente.
       if (!details[id] || newest(v.version, details[id].version) > 0) {
         const readme = zipEntry(buf, "README.md");
@@ -166,6 +143,7 @@ for (const file of files) {
           main: typeof m.main === "string",
           license: str(m.license),
           screenshots: Array.isArray(e.screenshots) ? e.screenshots : [],
+          warnings: report.warnings,
         };
       }
     } catch (err) {
@@ -180,6 +158,19 @@ for (const file of files) {
     repository: e.repository,
     versions: e.versions.map((v) => ({ version: v.version, url: v.url, sha256: v.sha256, engine: v.engine, signature: v.signature })),
   });
+}
+
+// Failles connues des dépendances des versions publiées (hors liste de blocage).
+if (dependencies.length) {
+  try {
+    for (const msg of await vulnerabilities(dependencies)) {
+      const name = msg.split(" ")[0];
+      const where = [...new Set(dependencies.filter((d) => d.name === name).map((d) => d.where))].join(", ");
+      fail(where, `${msg} : publiez une version corrigée, ou ajoutez la version à blocklist.json`);
+    }
+  } catch (err) {
+    fail("dépendances", err.message);
+  }
 }
 
 const index = JSON.stringify({ schema: 1, publishers, blocklist, extensions }, null, 2) + "\n";

@@ -3,6 +3,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Failles découvertes après publication dans les dépendances des paquets (base OSV).
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

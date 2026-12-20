@@ -56,9 +56,22 @@ vérifie chaque paquet.
 - chaque paquet : téléchargé en HTTPS, sa somme SHA-256 égale à la fiche, son manifeste
   `atlas-extension.json` avec le même identifiant, la même version et le même `engines.atlas` ;
 - la signature de chaque paquet, avec la clé publique de l'éditeur ;
+- l'analyse automatique de chaque paquet (`scripts/analyse.mjs`) :
+  - **binaires inattendus**, qui bloquent la publication : exécutable Windows, ELF ou Mach-O (reconnu à
+    ses premiers octets, quelle que soit son extension), bibliothèque native (`.dll`, `.so`, `.dylib`,
+    `.node`…), archive Java ; un paquet Atlas ne contient que du WebAssembly ;
+  - **dépendances vulnérables**, qui bloquent aussi : les versions fixées dans `package-lock.json`,
+    `Cargo.lock` et les serveurs MCP lancés par `npx` ou `uvx` (`.mcp.json`, `plugin.json`) sont
+    comparées à la base [OSV](https://osv.dev). La CI repasse chaque lundi : une faille découverte après
+    publication la fait échouer, jusqu'à une version corrigée ou l'ajout de la version touchée à
+    `blocklist.json` ;
+  - **points d'attention**, signalés dans la fiche d'Atlas sans bloquer : terminal, programme qui
+    exécute n'importe quoi (`bash`, `python`, `node`…), plus de 5 domaines, droits sans code pour s'en
+    servir, tous les outils d'un serveur MCP accordés sans demande, module WebAssembly non déclaré,
+    scripts exécutables par Claude Code, serveur MCP sans version fixée ;
 - `blocklist.json` : identifiants valides et raison renseignée ;
 - `index.json` et `details/` : à jour avec les fiches. `details/<id>.json` (README, droits
-  demandés et contributions de la version la plus récente, captures) alimente la fiche affichée par
+  demandés et contributions de la version la plus récente, captures, points d'attention) alimente la fiche affichée par
   Atlas.
 
 ## Retirer une extension
