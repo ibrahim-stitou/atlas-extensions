@@ -15,6 +15,13 @@
       "repository": "https://github.com/ibrahim-stitou/atlas/tree/main/examples/extensions/hello",
       "versions": [
         {
+          "version": "0.4.1",
+          "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.hello-0.4.1.atlasx",
+          "sha256": "3a78c2c62fbaf35ed38edfb07b73849464b37e72375e449c992d9a4d64baf38e",
+          "engine": ">=0.5.0",
+          "signature": "untrusted comment: signature from atlas-extensions\nRUQf3Mxi+r105utLXcSqBtbm2z2vVEsMPgG/sO5U70RbJqBPgHew2p4PS93UjzPBltlotcLi2RIIQxx5+RDNAeZ/7g7n98XOhwg=\ntrusted comment: file:acme.hello-0.4.1.atlasx\n+YhpsWxMozchmwOFG5Di9WRrfRebOywPnFvwgAkfND/rfvMkigcYeE5sGn9mmGB5pgEOoG7cpOukbDyuNfCLDg==\n"
+        },
+        {
           "version": "0.4.0",
           "url": "https://raw.githubusercontent.com/ibrahim-stitou/atlas-extensions/main/packages/acme.hello-0.4.0.atlasx",
           "sha256": "8246205a7f204899f42d15a5655c43343e9795ac9ef2f1fe8544819227b219b8",
